@@ -1,0 +1,16 @@
+numpy>=1.24,<2.0
+pandas>=2.0,<2.3
+scipy>=1.10
+scikit-learn>=1.3
+matplotlib>=3.7
+tqdm>=4.65
+requests>=2.31
+joblib>=1.3
+biopython>=1.81
+transformers>=4.40
+xgboost>=2.0
+torch>=2.1
+torch-geometric>=2.4
+torch-scatter
+fair-esm[esmfold]>=2.0.0
+biotite>=0.39
