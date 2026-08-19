@@ -6,12 +6,12 @@ import matplotlib.pyplot as plt
 
 import torch
 import torch.nn as nn
-import torch.nn.functional as F
+
 from torch.utils.data import DataLoader
 from torch.cuda.amp import autocast, GradScaler
 from sklearn.metrics import (
     accuracy_score,
-    balanced_accuracy_score,
+
     precision_score,
     recall_score,
     f1_score,
@@ -24,13 +24,12 @@ from sklearn.metrics import (
 )
 from sklearn.metrics import precision_recall_curve, roc_curve
 from transformers import EsmModel, get_cosine_schedule_with_warmup
-from torch_geometric.nn import global_add_pool, global_max_pool
+from torch_geometric.nn import global_add_pool
 from torch_geometric.utils import softmax, to_dense_batch
 
 import config
 from dataset import UnifiedPeptideDataset, custom_collate_fn, get_partition_frames
 from gvp import GVP, GVPConvLayer, LayerNorm
-
 
 # ==================== 1. 核心模块: Struct-Transformer ====================
 
@@ -201,7 +200,6 @@ class StructTransformerModel(nn.Module):
             "multilabel": logits[:, 2:]
         }
 
-
 # ==================== 2. 辅助评估函数 ====================
 
 class GeometryOnlyModel(nn.Module):
@@ -275,7 +273,6 @@ class GeometryOnlyModel(nn.Module):
         logits = self.classifier(graph_feat)
         return {"binary": logits[:, :2], "multilabel": logits[:, 2:]}
 
-
 def calculate_binary_metrics(y_true, y_prob, threshold=0.5):
     y_pred = (y_prob > threshold).astype(int)
     tn, fp, fn, tp = confusion_matrix(y_true, y_pred).ravel()
@@ -292,7 +289,6 @@ def calculate_binary_metrics(y_true, y_prob, threshold=0.5):
     print(f"  [Binary Metrics] ACC: {acc:.4f} | Sn: {sn:.4f} | Sp: {sp:.4f} | Pre: {pre:.4f}")
     print(f"                   F1:  {f1:.4f} | MCC: {mcc:.4f} | AUC: {auc:.4f} | AUPR: {aupr:.4f}")
     return {"ACC": acc, "Sn": sn, "Sp": sp, "Pre": pre, "F1": f1, "MCC": mcc, "AUC": auc, "AUPR": aupr}
-
 
 def calculate_multilabel_metrics(y_true, y_prob, threshold=0.5):
     y_pred = (y_prob > threshold).astype(int)
@@ -313,7 +309,6 @@ def calculate_multilabel_metrics(y_true, y_prob, threshold=0.5):
     return {"Subset_Acc": subset_acc, "Hamming_Loss": h_loss, "Macro_F1": macro_f1, "Macro_AUC": macro_auc,
             "Macro_AUPR": macro_aupr}
 
-
 # ==================== 3. 训练流程 ====================
 
 def compute_pos_weights(df, device):
@@ -326,7 +321,6 @@ def compute_pos_weights(df, device):
     weights = torch.tensor(neg_counts / (pos_counts + 1e-6), dtype=torch.float)
     weights = torch.clamp(weights, max=config.POS_WEIGHT_MAX)
     return weights.to(device)
-
 
 def train_one_epoch(model, loader, optimizer, device, scaler, scheduler, pos_weight):
     model.train()
@@ -380,55 +374,6 @@ def train_one_epoch(model, loader, optimizer, device, scaler, scheduler, pos_wei
 @torch.no_grad()
 def evaluate(model, loader, device, mode="Validation"):
     model.eval()
-    y_bin_all, y_multi_all, p_multi_all = [], [], []
-    m_preds_amp, m_true_amp, m_probs_amp = [], [], []
-
-    for batch in loader:
-        if batch is None: continue
-        # 确保所有数据都移到指定的cuda:3设备
-        graph_data = batch["graph_data"].to(device)
-        out = model(graph_data)
-
-        y_bin = batch["binary_label"]
-        y_multi = batch["multilabel_vector"]
-        has_multilabel = batch["has_multilabel"]
-
-        # 收集二分类结果
-        y_bin_all.append(y_bin.cpu().numpy())
-        p_bin_prob = torch.softmax(out["binary"], dim=1)[:, 1].cpu().numpy()
-        p_multi_all.append(p_bin_prob)  # 这里只是临时用，下面会被覆盖或重新赋值，逻辑上有点乱，我们修正一下
-        # 正确做法：
-        # p_bin_all 收集 p_bin_prob
-        # p_multi_all 收集 multilabel probs
-
-        # 收集AMP样本的多标签结果
-        amp_mask = (y_bin == 1) & has_multilabel
-        if amp_mask.sum() > 0:
-            probs_m = torch.sigmoid(out["multilabel"][amp_mask.to(device)])
-            m_probs_amp.append(probs_m.cpu().numpy())
-            m_true_amp.append(y_multi[amp_mask].cpu().numpy())
-            m_preds_amp.append((probs_m > 0.5).int().cpu().numpy())
-
-    # --- 打印详细指标 ---
-    print(f"\n>>> Evaluating on {mode} Set <<<")
-
-    # 修正：这里因为 evaluate 函数逻辑复用问题，我们简化一下
-    # 为了计算 Binary Metrics，我们需要完整的 y_bin 和 p_bin
-    # 上面代码有点乱，我们重新整理一下收集逻辑
-
-    # --- 重新整理收集逻辑 ---
-    y_bin_list, p_bin_list = [], []
-
-    # 我们需要重新遍历一次或者在上面修正
-    # 这里为了代码简洁，我们在上面已经收集了 y_bin_all，但没收集 p_bin_all
-    # 修正上面的循环：
-
-    return 0.0  # 占位，避免运行错误，请使用下面完整的 evaluate 函数
-
-
-@torch.no_grad()
-def evaluate_fixed(model, loader, device, mode="Validation"):
-    model.eval()
     y_bin_all, p_bin_all = [], []
     m_preds_amp, m_true_amp, m_probs_amp = [], [], []
 
@@ -475,7 +420,6 @@ def evaluate_fixed(model, loader, device, mode="Validation"):
 
     return amp_macro_f1
 
-
 # ==================== 4. 结果保存与绘图 ====================
 
 @torch.no_grad()
@@ -488,7 +432,7 @@ def dump_results_csv(model, loader, device, csv_path, evaluation_split):
 
     print(f"\nDump Results: Generating {os.path.basename(csv_path)}...")
 
-    for batch in tqdm(loader, desc=f"Dump"):
+    for batch in tqdm(loader, desc="Dump"):
         if batch is None: continue
         # 确保所有数据都移到指定的cuda:3设备
         graph_data = batch["graph_data"].to(device)
@@ -548,7 +492,6 @@ def dump_results_csv(model, loader, device, csv_path, evaluation_split):
         print("\n  [Final] AMP-only Multi-label Metrics:")
         calculate_multilabel_metrics(y_amp_true, y_amp_prob)
 
-
 def plot_pr_roc_from_csv(csv_path, save_prefix):
     if not os.path.exists(csv_path): return
     df = pd.read_csv(csv_path)
@@ -598,7 +541,6 @@ def plot_pr_roc_from_csv(csv_path, save_prefix):
     plt.tight_layout();
     plt.savefig(f"{save_prefix}_roc_curves.png", dpi=300);
     plt.close()
-
 
 # ==================== Main ====================
 
@@ -663,7 +605,7 @@ def main():
         # 核心修改4：传递device参数（cuda:3）到训练函数
         loss = train_one_epoch(model, train_loader, optimizer, device, scaler, scheduler, pos_weight)
         # 核心修改5：传递device参数（cuda:3）到评估函数
-        val_f1 = evaluate_fixed(model, val_loader, device, mode="Validation")
+        val_f1 = evaluate(model, val_loader, device, mode="Validation")
         print(f"Epoch {epoch + 1}: Loss {loss:.4f} | Val AMP-only F1 {val_f1:.4f}")
         if val_f1 > best_f1:
             best_f1 = val_f1

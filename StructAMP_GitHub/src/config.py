@@ -41,7 +41,17 @@ VISUALIZATION_DIR = PROJECT_ROOT / "figures"
 MODELS_DIR = PROJECT_ROOT / "results"
 
 MODEL_TYPE = "multimodal"
-STRUCTAMP_MODEL_TAG = os.getenv("STRUCTAMP_MODEL_TAG", "structamp_residual")
+_MODEL_TAG_OVERRIDE = os.getenv("STRUCTAMP_MODEL_TAG")
+if _MODEL_TAG_OVERRIDE:
+    STRUCTAMP_MODEL_TAG = _MODEL_TAG_OVERRIDE
+elif os.getenv("STRUCTAMP_MODEL_VARIANT", "structamp").strip().lower() == "esmaxpgdl":
+    STRUCTAMP_MODEL_TAG = "baseline_esmaxpgdl"
+elif os.getenv("STRUCTAMP_DISABLE_CROSS_MODAL_ATTENTION", "0") == "1":
+    STRUCTAMP_MODEL_TAG = "structamp_residual_wo_cross_attention"
+elif GRAPH_FEATURE_SET == "enhanced":
+    STRUCTAMP_MODEL_TAG = "structamp_enhanced"
+else:
+    STRUCTAMP_MODEL_TAG = "structamp_residual"
 BEST_MODEL_SAVE_PATH = MODELS_DIR / "best_model_optimized.bin"
 THRESHOLD_SAVE_PATH = MODELS_DIR / "thresholds.npy"
 

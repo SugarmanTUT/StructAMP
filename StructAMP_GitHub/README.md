@@ -150,6 +150,7 @@ STRUCTAMP_SPLIT_PROTOCOL=homology STRUCTAMP_FOLD=0 \
 python src/train_seq_only.py
 
 STRUCTAMP_SPLIT_PROTOCOL=homology STRUCTAMP_FOLD=0 \
+STRUCTAMP_MODEL_TAG=structamp_residual \
 python src/train.py
 ```
 
@@ -158,6 +159,7 @@ Run the adapted esm-AxP-GDL multimodal baseline under the same split:
 ```bash
 STRUCTAMP_SPLIT_PROTOCOL=homology STRUCTAMP_FOLD=0 \
 STRUCTAMP_MODEL_VARIANT=esmaxpgdl \
+STRUCTAMP_MODEL_TAG=baseline_esmaxpgdl \
 python src/train.py
 ```
 
@@ -167,12 +169,16 @@ feature set and depth consistently during preprocessing and training:
 ```bash
 STRUCTAMP_SPLIT_PROTOCOL=homology STRUCTAMP_FOLD=0 \
 STRUCTAMP_GRAPH_FEATURE_SET=enhanced STRUCTAMP_GVP_LAYERS=2 \
+STRUCTAMP_MODEL_TAG=structamp_enhanced \
 python src/train.py
 ```
 
 Use `STRUCTAMP_DEVICE`, `STRUCTAMP_BATCH_SIZE`, `STRUCTAMP_NUM_WORKERS`, and
 `STRUCTAMP_SEED` to adapt the run to the local environment. Results and
-checkpoints are written to `results/`.
+checkpoints are written to `results/`. Use distinct tags such as
+`structamp_enhanced_gvp1` and `structamp_enhanced_gvp3` for the one- and
+three-layer depth experiments so that checkpoints and prediction files cannot
+overwrite one another.
 
 ## Ablations and baselines
 
@@ -183,6 +189,16 @@ python src/train_ablation_seq_wo_lwa.py
 python src/train_ablation_struct_wo_trans.py
 python src/train_struct_only.py
 python src/train_physchem_only.py
+```
+
+The cross-modal-attention ablation uses the main entry point with a separate
+output tag:
+
+```bash
+STRUCTAMP_SPLIT_PROTOCOL=homology STRUCTAMP_FOLD=0 \
+STRUCTAMP_DISABLE_CROSS_MODAL_ATTENTION=1 \
+STRUCTAMP_MODEL_TAG=structamp_residual_wo_cross_attention \
+python src/train.py
 ```
 
 Controlled baselines use the same environment variables and fold assignments:
@@ -235,6 +251,12 @@ large intermediate artifacts and are not included. The released summary CSVs,
 retained/excluded membership, deterministic t-SNE sample list, and manuscript
 figures allow the reported tables and cohort membership to be checked without
 those large files.
+
+For a complete rerun, collect the fold-level `*_test_results.csv`,
+`*_val_results.csv`, and `*_external_results.csv` files in the directory passed
+to `--predictions` (shown above as `results/raw_predictions`). The filenames
+must retain the model tags used in the training commands so that the analysis
+script can match each model without manual relabeling.
 
 The CSV files already present in `results/` provide the lightweight numerical
 artifacts used for the revised manuscript tables and sensitivity analyses.

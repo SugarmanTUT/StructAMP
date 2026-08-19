@@ -27,7 +27,7 @@ from sklearn.preprocessing import StandardScaler
 LABELS = ["ABP", "AFP", "AGnP", "AGpP", "AVP"]
 MODEL_FILES = {
     "Sequence-only": "seq_only_homology_fold{fold}_{split}_results.csv",
-    "StructAMP": "structamp_residual_v2_homology_fold{fold}_{split}_results.csv",
+    "StructAMP": "structamp_residual_homology_fold{fold}_{split}_results.csv",
     "esm-AxP-GDL": "baseline_esmaxpgdl_homology_fold{fold}_{split}_results.csv",
 }
 MODEL_COLORS = {
@@ -45,7 +45,7 @@ BENCHMARK_FILES = {
     "AMAP": "baseline_amap_homology_fold{fold}_test_results.csv",
     "deep-AMPpred adapted": "baseline_deepamppred_homology_fold{fold}_test_results.csv",
     "esm-AxP-GDL adapted": "baseline_esmaxpgdl_homology_fold{fold}_test_results.csv",
-    "StructAMP": "structamp_residual_v2_homology_fold{fold}_test_results.csv",
+    "StructAMP": "structamp_residual_homology_fold{fold}_test_results.csv",
     "Sequence-only ESM2-650M": "seq_only_homology_fold{fold}_test_results.csv",
 }
 EXTERNAL_FILES = {
@@ -54,7 +54,7 @@ EXTERNAL_FILES = {
     "deep-AMPpred adapted": "baseline_deepamppred_homology_fold{fold}_external_results.csv",
     "Geometry-only": "struct_only_homology_fold{fold}_external_results.csv",
     "StructAMP + surface features": "structamp_enhanced_homology_fold{fold}_external_results.csv",
-    "StructAMP": "structamp_residual_v2_homology_fold{fold}_external_results.csv",
+    "StructAMP": "structamp_residual_homology_fold{fold}_external_results.csv",
     "Sequence-only ESM2-650M": "seq_only_homology_fold{fold}_external_results.csv",
     "esm-AxP-GDL adapted": "baseline_esmaxpgdl_homology_fold{fold}_external_results.csv",
 }
@@ -64,8 +64,8 @@ ADDITIONAL_EXPERIMENT_FILES = {
     "Geometry-only": "struct_only_homology_fold{fold}_test_results.csv",
     "Sequence-only ESM2-650M": "seq_only_homology_fold{fold}_test_results.csv",
     "Sequence branch without LWA": "ablation_seq_wo_lwa_homology_fold{fold}_test_results.csv",
-    "StructAMP without cross-modal attention": "structamp_residual_v2_wo_cross_attention_homology_fold{fold}_test_results.csv",
-    "StructAMP": "structamp_residual_v2_homology_fold{fold}_test_results.csv",
+    "StructAMP without cross-modal attention": "structamp_residual_wo_cross_attention_homology_fold{fold}_test_results.csv",
+    "StructAMP": "structamp_residual_homology_fold{fold}_test_results.csv",
     "Surface-enriched StructAMP (1 GVP layer)": "structamp_enhanced_gvp1_homology_fold{fold}_test_results.csv",
     "Surface-enriched StructAMP (2 GVP layers)": "structamp_enhanced_homology_fold{fold}_test_results.csv",
     "Surface-enriched StructAMP (3 GVP layers)": "structamp_enhanced_gvp3_homology_fold{fold}_test_results.csv",
