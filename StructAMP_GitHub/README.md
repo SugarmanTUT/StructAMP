@@ -6,8 +6,10 @@ Leakage-Controlled Antimicrobial Peptide Prediction**.
 StructAMP combines an ESM2-650M sequence predictor, ESMFold-derived residue
 graphs, and physicochemical descriptors. The multimodal model learns
 zero-initialized residual corrections to a frozen, fold-matched sequence
-baseline. The primary evaluation uses five cluster-disjoint folds constructed
-at 40% sequence identity and 80% bidirectional coverage.
+baseline. Models use five fixed representative-cluster folds. For the primary
+evaluation, each held-out fold is additionally filtered against its complete
+training and validation pool with MMseqs2 at 40% identity and 80% coverage of
+both sequences.
 
 ## Repository contents
 
@@ -26,7 +28,8 @@ are large and can be regenerated from the included sequences and scripts.
 `data/dataset.csv` contains 24,420 unique peptides:
 
 - 21,094 internal samples: 10,547 AMPs and 10,547 non-AMPs.
-- 3,326 homology-filtered external samples.
+- 3,326 external samples before the independent all-pairs audit; 3,135 are
+  retained for the primary external evaluation.
 - Five functional labels: ABP, AFP, AGnP, AGpP, and AVP.
 - Stable SHA-256 `sample_id`, `cluster_id`, and `fold_homology` fields.
 - ESMFold mean/per-residue pLDDT and DSSP helix/beta/coil fractions.
@@ -40,12 +43,28 @@ therefore sum to more than the number of unique peptides. Users should cite
 the upstream databases and benchmark datasets and verify their redistribution
 terms before republishing derived data.
 
+The external records are the recovered legacy benchmark
+`benchmark_dataset3`: 1,577 AMP and 1,749 non-AMP sequences before the
+independent pairwise audit. The original database-level accessions and
+collection date could not be reconstructed reliably, so the cohort is
+independent of model development but is not presented as a strictly
+time-separated prospective benchmark. It provides binary labels only.
+
 The fold protocol is fixed as follows for test fold `f`:
 
 - test: `fold_homology == f`
 - validation: `fold_homology == (f + 1) mod 5`
 - training: the remaining three folds
 - external: `cohort == external`, never used for model or threshold selection
+
+Representative-based CD-HIT clusters do not guarantee that every pair in
+different folds is below the clustering threshold. The released
+`results/pairwise40_retained_sample_ids.csv` therefore defines the 14,456
+internal predictions retained by the fold-specific pairwise audit.
+`results/pairwise40_cohort_membership.csv` records retained/excluded status for
+all internal and external samples. The same masks must be applied to every
+model. Complete 21,094-sample results are provided only as a sensitivity
+analysis.
 
 ## Environment
 
@@ -56,9 +75,11 @@ matching PyTorch Geometric wheels first, then install the remaining packages:
 pip install -r requirements.txt
 ```
 
-The graph preprocessing step also requires CD-HIT and DSSP (`mkdssp`) on the
-system path. ESMFold structure generation uses `fair-esm` and requires
-substantial GPU memory for the full dataset.
+The graph preprocessing and leakage-control workflow also requires CD-HIT,
+MMseqs2, and DSSP (`mkdssp`) on the system path. Record `cd-hit -h`,
+`mmseqs version`, `mkdssp --version`, the CUDA driver, and the installed Python
+package versions with each reproduced run. ESMFold structure generation uses
+`fair-esm` and requires substantial GPU memory for the full dataset.
 
 ## Preprocessing
 
@@ -87,6 +108,37 @@ python src/preprocess.py graphs --workers 8 --dssp mkdssp
 The included canonical CSV already contains the final fold assignments. The
 `prepare-data` command is needed only when reconstructing the dataset from the
 original raw database exports, which are not redistributed in this package.
+
+## Pairwise homology audit
+
+Create the fold-specific query and development FASTA files:
+
+```bash
+python src/analysis_revision_evidence.py \
+  --data data/dataset.csv \
+  --predictions results/raw_predictions \
+  --output results/revision_analysis \
+  --prepare-homology-fastas results/homology_fastas \
+  --prepare-only
+```
+
+For each fold `f=0,...,4`, run the same bidirectional-coverage search:
+
+```bash
+mmseqs easy-search \
+  results/homology_fastas/fold${f}_test.fasta \
+  results/homology_fastas/fold${f}_development.fasta \
+  results/pairwise40_filter/fold${f}.tsv \
+  results/mmseqs_tmp/fold${f} \
+  --min-seq-id 0.40 -c 0.80 --cov-mode 0 \
+  --format-output query,target,fident,alnlen,qcov,tcov,evalue,bits
+```
+
+The external audit uses `external_all.fasta` as query and
+`internal_all.fasta` as target with the same options. The first TSV column is
+the excluded query ID. `--cov-mode 0` enforces coverage of both sequences.
+Retained IDs and the complete retained/excluded membership table are released
+in `results/` so the primary masks can be audited without rerunning MMseqs2.
 
 ## Main five-fold training
 
@@ -153,8 +205,47 @@ python src/get_ablation_metrics.py
 python src/analysis_length_bias.py
 ```
 
+The strict revision analysis additionally uses `analysis_revision_evidence.py`
+with MMseqs2 pairwise-search outputs. Key released artifacts include the
+retained sample IDs, fold-level metrics, external results, residual-correction
+counts, and the 2,000-replicate similarity-component bootstrap table. The
+supplementary t-SNE uses aligned six-dimensional OOF prediction vectors rather
+than pooling hidden features from independently trained fold checkpoints;
+`pairwise40_prediction_tsne_samples.csv` records its deterministic 2,000-sample
+subset.
+
+The complete analysis command is:
+
+```bash
+python src/analysis_revision_evidence.py \
+  --data data/dataset.csv \
+  --predictions results/raw_predictions \
+  --output results/revision_analysis \
+  --pairwise-filter-results results/pairwise40_filter \
+  --external-filter-results results/external_exclusion_hits.tsv \
+  --bootstrap-components results/cc40_full_cluster.tsv \
+  --pairwise30-filter-results results/pairwise30_filter \
+  --sequence-checkpoints results/checkpoints \
+  --mutation-sensitivity results/sequence_mutational_sensitivity.csv \
+  --bootstrap-replicates 2000 --seed 42
+```
+
+`results/raw_predictions`, the MMseqs2 TSV files, and model checkpoints are
+large intermediate artifacts and are not included. The released summary CSVs,
+retained/excluded membership, deterministic t-SNE sample list, and manuscript
+figures allow the reported tables and cohort membership to be checked without
+those large files.
+
 The CSV files already present in `results/` provide the lightweight numerical
 artifacts used for the revised manuscript tables and sensitivity analyses.
+In particular, the release includes the nested 30/40/50% pairwise-threshold
+audit, external performance stratified by length, pLDDT, and charge density,
+the equal probability-fusion comparison, and matched Label-Wise Attention
+summaries for correctly and incorrectly classified AMP samples. Their plotted
+counterparts are provided in `figures/`. Large residue-level attention and
+mutation-merge tables are intentionally omitted; they can be regenerated with
+`analysis_revision_evidence.py` after the fold predictions and sequence
+checkpoints have been regenerated with the included training scripts.
 
 ## Citation
 

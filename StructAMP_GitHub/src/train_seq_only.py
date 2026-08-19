@@ -22,7 +22,7 @@ from sklearn.metrics import (
     hamming_loss,
     classification_report
 )
-from transformers import EsmModel, get_cosine_schedule_with_warmup
+from transformers import EsmConfig, EsmModel, get_cosine_schedule_with_warmup
 
 import config
 from dataset import UnifiedPeptideDataset, custom_collate_fn, get_partition_frames
@@ -42,6 +42,7 @@ class LabelWiseAttention(nn.Module):
         self.out_proj = nn.Linear(feature_dim, feature_dim)
         nn.init.xavier_uniform_(self.label_queries)
         self.scale = feature_dim ** -0.5
+        self.last_attention_weights = None
 
     def forward(self, x):
         x = x.permute(0, 2, 1)  # [B, L, C]
@@ -51,6 +52,7 @@ class LabelWiseAttention(nn.Module):
         V = self.value_proj(x)
         attn_scores = torch.matmul(Q, K.transpose(-2, -1)) * self.scale
         attn_probs = F.softmax(attn_scores, dim=-1)
+        self.last_attention_weights = attn_probs.detach()
         label_specific_features = torch.matmul(attn_probs, V)
         out = self.out_proj(label_specific_features)
         return out
@@ -78,10 +80,23 @@ class MultiKernelCNN(nn.Module):
 
 class SeqFusionModel(nn.Module):
     # 核心修改1: 指定默认模型为esm2_t33_650M_UR50D
-    def __init__(self, num_labels, esm_model_name=config.SEQ_MODEL_NAME):
+    def __init__(
+        self,
+        num_labels,
+        esm_model_name=config.SEQ_MODEL_NAME,
+        load_pretrained_esm=True,
+    ):
         super().__init__()
         # 加载esm2_t33_650M_UR50D模型
-        self.esm2 = EsmModel.from_pretrained(esm_model_name, add_pooling_layer=False)
+        if load_pretrained_esm:
+            self.esm2 = EsmModel.from_pretrained(
+                esm_model_name, add_pooling_layer=False
+            )
+        else:
+            esm_config = EsmConfig.from_pretrained(
+                esm_model_name, local_files_only=True
+            )
+            self.esm2 = EsmModel(esm_config, add_pooling_layer=False)
 
         # 核心修改2: esm2_t33_650M_UR50D的嵌入维度是1280 (覆盖config中的值，避免配置文件不一致)
         esm_dim = 1280  # 原config.ESM2_EMBEDDING_DIM替换为固定值1280

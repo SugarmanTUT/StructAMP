@@ -1,0 +1,24 @@
+__pycache__/
+*.py[cod]
+*.log
+*.tmp
+.idea/
+.vscode/
+.env
+
+# Generated structures and graph caches are intentionally excluded.
+data/pdb/
+data/processed/
+data/processed_enhanced/
+*.pdb
+*.pt
+
+# Locally retrained checkpoints can be large.
+results/*.bin
+results/*.pth
+results/*.joblib
+results/*.npy
+
+# Local model and package caches.
+.cache/
+huggingface/
